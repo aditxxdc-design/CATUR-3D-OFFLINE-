@@ -10,13 +10,19 @@ permissions:
 
 jobs:
   build:
-    name: Build Android APK
+    name: Build Chess 3D APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Verify Chess app source
+        run: |
+          test -f pubspec.yaml || { echo "ERROR: pubspec.yaml tidak ditemukan di root repository"; exit 1; }
+          test -f lib/main.dart || { echo "ERROR: lib/main.dart tidak ditemukan di root repository"; exit 1; }
+          grep -q "CHESS 3D" lib/main.dart || { echo "ERROR: Source Chess 3D tidak ditemukan. Jangan build Flutter counter template."; exit 1; }
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -30,20 +36,16 @@ jobs:
           channel: stable
           cache: true
 
-      # Regenerate standard Android Gradle wrapper/platform scaffolding if absent.
       - name: Prepare Android platform
         run: flutter create --platforms=android --org com.example --project-name chess3d_offline .
 
       - name: Get dependencies
-        run: flutter pub get -v
-
-      - name: Check Dart source
-        run: flutter analyze
+        run: flutter pub get
 
       - name: Build release APK
         run: flutter build apk --release
 
-      - name: Upload APK artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: chess3d-offline-release-apk

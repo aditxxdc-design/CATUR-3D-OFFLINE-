@@ -3,9 +3,7 @@ name: Build Chess 3D APK
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-      - master
+    branches: [main, master]
 
 permissions:
   contents: read
@@ -14,12 +12,13 @@ jobs:
   build:
     name: Build Android APK
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -31,15 +30,23 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Install dependencies
-        run: flutter pub get
+      # Regenerate standard Android Gradle wrapper/platform scaffolding if absent.
+      - name: Prepare Android platform
+        run: flutter create --platforms=android --org com.example --project-name chess3d_offline .
+
+      - name: Get dependencies
+        run: flutter pub get -v
+
+      - name: Check Dart source
+        run: flutter analyze
 
       - name: Build release APK
         run: flutter build apk --release
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: chess3d-offline-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+          retention-days: 14

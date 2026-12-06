@@ -1,0 +1,73 @@
+name: Build CATUR 3D APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build CATUR 3D APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract V8 project only
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP_FILE="$(find . -type f -name 'Chess3D_Offline_Flutter_v8_KingBoard.zip' -print -quit)"
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: ZIP V8 tidak ditemukan. Upload Chess3D_Offline_Flutter_v8_KingBoard.zip ke root repository."
+            echo "File ZIP yang ditemukan:"
+            find . -type f -name '*.zip' -print
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/chess3d_v8"
+          unzip -oq "$ZIP_FILE" -d "$RUNNER_TEMP/chess3d_v8"
+          test -f "$RUNNER_TEMP/chess3d_v8/pubspec.yaml"
+          test -f "$RUNNER_TEMP/chess3d_v8/lib/main.dart"
+          echo "PROJECT_DIR=$RUNNER_TEMP/chess3d_v8" >> "$GITHUB_ENV"
+          echo "Using exact V8 source: $ZIP_FILE"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android platform files
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: flutter create --platforms=android --org com.example --project-name chess3d_offline .
+
+      - name: Resolve dependencies
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: flutter pub get
+
+      - name: Analyze app Dart files
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: flutter analyze lib
+
+      - name: Build release APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: catur-3d-v8-release-apk
+          path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+          
